@@ -66,7 +66,7 @@ export function AnimatedIcon() {
       </Animated.View>
 
       <Animated.View style={styles.imageContainer} entering={logoKeyframe.duration(DURATION)}>
-        <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />
+        <Image style={styles.image} source={require('@/assets/images/VBook.png')} contentFit="contain" />
       </Animated.View>
     </View>
   );
@@ -95,11 +95,7 @@ const styles = StyleSheet.create({
     width: 128,
     height: 128,
   },
-  image: {
-    position: 'absolute',
-    width: 76,
-    height: 71,
-  },
+  image: { position: 'absolute', width: 132, height: 132, borderRadius: 28 },
   background: {
     width: 128,
     height: 128,
