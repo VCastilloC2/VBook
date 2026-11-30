@@ -1,0 +1,8 @@
+[functions.tigris-upload-url]
+verify_jwt = true
+
+[functions.tigris-download-url]
+verify_jwt = true
+
+[functions.tigris-quota]
+verify_jwt = true
