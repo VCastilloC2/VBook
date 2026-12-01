@@ -3,16 +3,22 @@
     "name": "VBook",
     "slug": "VBook",
     "version": "1.0.0",
-    "orientation": "default",
+    "orientation": "portrait",
     "icon": "./assets/images/VBook.png",
     "scheme": "vbook",
     "userInterfaceStyle": "light",
     "ios": {
-      "icon": "./assets/images/VBook.png"
+      "icon": "./assets/images/VBook.png",
+      "bundleIdentifier": "com.vbook.app",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "com.vbook.app",
+      "versionCode": 1,
       "adaptiveIcon": {
-        "backgroundColor": "#FAF9F6",
+        "backgroundColor": "#0B1F3A",
         "foregroundImage": "./assets/images/VBook.png"
       },
       "predictiveBackGestureEnabled": false
@@ -28,15 +34,34 @@
         {
           "backgroundColor": "#FAF9F6",
           "image": "./assets/images/VBook.png",
-          "imageWidth": 150
+          "imageWidth": 180,
+          "resizeMode": "contain"
         }
       ],
-      ["expo-sqlite", { "enableFTS": true }],
-      "expo-secure-store"
+      [
+        "expo-sqlite",
+        {
+          "enableFTS": true
+        }
+      ],
+      "expo-secure-store",
+      "@config-plugins/react-native-pdf",
+      "@config-plugins/react-native-blob-util"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "c8c01b99-2cb0-49d9-845e-6b1e9858e54d"
+      }
+    },
+    "owner": "mikevcast2"
   }
 }
