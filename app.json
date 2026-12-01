@@ -17,6 +17,9 @@
     "android": {
       "package": "com.vbook.app",
       "versionCode": 1,
+      "permissions": [
+        "android.permission.INTERNET"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#0B1F3A",
         "foregroundImage": "./assets/images/VBook.png"

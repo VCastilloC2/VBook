@@ -40,3 +40,10 @@ example
 # generated native folders
 /ios
 /android
+
+# .env
+.env
+**.env
+*.env
+**.env**
+*.env*
