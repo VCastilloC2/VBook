@@ -1,4 +1,4 @@
-import { File, UploadType } from 'expo-file-system';
+import { Directory, File, Paths, UploadType } from 'expo-file-system';
 
 import { requireSupabase } from './supabase';
 
@@ -31,6 +31,16 @@ export async function uploadToTigris(fileUri: string, key: string, contentType: 
 
 export async function getTigrisDownloadUrl(key: string): Promise<string> {
   return (await getSignedUrl('download', { key })).url;
+}
+
+export async function downloadFromTigris(key: string, filename: string): Promise<{ uri: string; size: number }> {
+  const url = await getTigrisDownloadUrl(key);
+  const directory = new Directory(Paths.document, 'books');
+  if (!directory.exists) directory.create({ intermediates: true, idempotent: true });
+  const safeName = filename.replace(/[^\p{L}\p{N}._-]+/gu, '_');
+  const destination = new File(directory, `${Date.now()}-${safeName}`);
+  const file = await File.downloadFileAsync(url, destination);
+  return { uri: file.uri, size: file.size ?? 0 };
 }
 
 export async function getTigrisQuota(): Promise<TigrisQuota> {

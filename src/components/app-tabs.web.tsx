@@ -6,12 +6,15 @@ import {
   TabTriggerSlotProps,
   TabListProps,
 } from 'expo-router/ui';
-import { Pressable, View, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
-import { MaxContentWidth, Spacing } from '@/constants/theme';
+import { MaxContentWidth } from '@/constants/theme';
 
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
+const tabIcons: Record<string, string> = {
+  Inicio: '⌂',
+  Biblioteca: '▤',
+  Ajustes: '⚙',
+};
 
 export default function AppTabs() {
   return (
@@ -25,6 +28,9 @@ export default function AppTabs() {
           <TabTrigger name="explore" href="/explore" asChild>
             <TabButton>Biblioteca</TabButton>
           </TabTrigger>
+          <TabTrigger name="settings" href={'/settings' as never} asChild>
+            <TabButton>Ajustes</TabButton>
+          </TabTrigger>
         </CustomTabList>
       </TabList>
     </Tabs>
@@ -33,15 +39,17 @@ export default function AppTabs() {
 
 export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps) {
   const pressableProps = props as Omit<TabTriggerSlotProps, 'ref'>;
+  const label = String(children);
   return (
-    <Pressable {...pressableProps} style={({ pressed }) => pressed && styles.pressed}>
-      <ThemedView
-        type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}>
-        <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
-          {children}
-        </ThemedText>
-      </ThemedView>
+    <Pressable
+      {...pressableProps}
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isFocused }}
+      style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}>
+      <View style={[styles.iconPill, isFocused && styles.iconPillSelected]}>
+        <Text style={[styles.icon, isFocused && styles.iconSelected]}>{tabIcons[label]}</Text>
+      </View>
+      <Text style={[styles.label, isFocused && styles.labelSelected]}>{children}</Text>
     </Pressable>
   );
 }
@@ -49,13 +57,7 @@ export function TabButton({ children, isFocused, ...props }: TabTriggerSlotProps
 export function CustomTabList(props: TabListProps) {
   return (
     <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          VBook
-        </ThemedText>
-
-        {props.children}
-      </ThemedView>
+      <View style={styles.innerContainer}>{props.children}</View>
     </View>
   );
 }
@@ -63,40 +65,51 @@ export function CustomTabList(props: TabListProps) {
 const styles = StyleSheet.create({
   tabListContainer: {
     position: 'absolute',
-    top: 0,
+    bottom: 12,
     width: '100%',
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
+    paddingHorizontal: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    flexDirection: 'row',
   },
   innerContainer: {
-    paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.four,
-    borderRadius: Spacing.five,
+    width: '100%',
+    maxWidth: MaxContentWidth,
+    minHeight: 72,
+    paddingHorizontal: 8,
+    paddingVertical: 7,
+    borderRadius: 28,
     flexDirection: 'row',
     alignItems: 'center',
-    flexGrow: 1,
-    gap: Spacing.two,
-    maxWidth: MaxContentWidth,
-    backgroundColor: '#FFFFFFF2',
+    justifyContent: 'space-around',
+    backgroundColor: '#FFFEFC',
     borderWidth: 1,
     borderColor: '#E8E6E1',
     shadowColor: '#0B1F3A',
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 2,
+    shadowOpacity: 0.12,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 6,
   },
-  brandText: {
-    marginRight: 'auto',
+  tabButton: {
+    minWidth: 76,
+    minHeight: 56,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+    borderRadius: 22,
   },
-  pressed: {
-    opacity: 0.7,
+  iconPill: {
+    width: 38,
+    height: 30,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 15,
   },
-  tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
-  },
+  iconPillSelected: { backgroundColor: '#E7EEF3' },
+  icon: { color: '#77818F', fontSize: 23, lineHeight: 26, fontWeight: '600' },
+  iconSelected: { color: '#0B1F3A' },
+  label: { color: '#687281', fontSize: 10, fontWeight: '500', letterSpacing: 0.2 },
+  labelSelected: { color: '#0B1F3A', fontWeight: '700' },
+  pressed: { opacity: 0.72, transform: [{ scale: 0.97 }] },
 });

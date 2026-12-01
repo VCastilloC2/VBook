@@ -1,18 +1,22 @@
-import { DefaultTheme, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
+import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { SplashAnimation } from '@/animations/SplashAnimation';
-import AppTabs from '@/components/app-tabs';
 import { colors } from '@/theme/colors';
+import { FontProvider } from '@/fonts/FontProvider';
 
 if (Platform.OS !== 'web') void SplashScreen.preventAutoHideAsync();
 
-export default function TabLayout() {
-  const [fontsLoaded, fontError] = useFonts({ Fraunces: require('../../assets/fonts/Fraunces.ttf') });
+export default function RootLayout() {
+  const [fontsLoaded, fontError] = useFonts({
+    Fraunces: require('../../assets/fonts/Fraunces.ttf'),
+    Tinos: require('../../assets/fonts/Tinos-Regular.ttf'),
+  });
   const [dataReady, setDataReady] = useState(Platform.OS === 'web');
   const [splashVisible, setSplashVisible] = useState(true);
 
@@ -25,7 +29,7 @@ export default function TabLayout() {
           const database = await import('@/database/SQLite');
           await database.getDatabase();
         } catch {
-          // Show the library screen even if local storage needs attention; it has its own error state.
+          // The screens show storage errors with a retry action.
         }
       }
       if (mounted) setDataReady(true);
@@ -43,8 +47,14 @@ export default function TabLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider value={DefaultTheme}>
-        <AppTabs />
-        {splashVisible && <SplashAnimation ready={dataReady} onNativeSplashReady={hideNativeSplash} onFinish={finishSplash} />}
+        <FontProvider>
+          <StatusBar style="dark" />
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="reader/[id]" options={{ presentation: 'card' }} />
+          </Stack>
+          {splashVisible && <SplashAnimation ready={dataReady} onNativeSplashReady={hideNativeSplash} onFinish={finishSplash} />}
+        </FontProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
