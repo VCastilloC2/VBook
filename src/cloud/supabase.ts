@@ -1,12 +1,39 @@
 import 'react-native-url-polyfill/auto';
 
 import { createClient, type SupportedStorage } from '@supabase/supabase-js';
+import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 
+function browserStorage() {
+  return Platform.OS === 'web' && typeof window !== 'undefined' && typeof globalThis.localStorage !== 'undefined'
+    ? globalThis.localStorage
+    : null;
+}
+
+// Expo Router also evaluates this module while statically rendering routes in Node.
+// That environment can report a native Platform.OS, but has no SecureStore native module.
+function isServerRender() {
+  return typeof window === 'undefined';
+}
+
 const secureStorage: SupportedStorage = {
-  getItem: (key) => SecureStore.getItemAsync(key),
-  setItem: (key, value) => SecureStore.setItemAsync(key, value),
-  removeItem: (key) => SecureStore.deleteItemAsync(key),
+  getItem: async (key) => {
+    if (isServerRender()) return null;
+    const storage = browserStorage();
+    return Platform.OS === 'web' ? storage?.getItem(key) ?? null : SecureStore.getItemAsync(key);
+  },
+  setItem: async (key, value) => {
+    if (isServerRender()) return;
+    const storage = browserStorage();
+    if (Platform.OS === 'web') storage?.setItem(key, value);
+    else await SecureStore.setItemAsync(key, value);
+  },
+  removeItem: async (key) => {
+    if (isServerRender()) return;
+    const storage = browserStorage();
+    if (Platform.OS === 'web') storage?.removeItem(key);
+    else await SecureStore.deleteItemAsync(key);
+  },
 };
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;

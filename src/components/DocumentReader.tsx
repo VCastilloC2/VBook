@@ -4,7 +4,6 @@ export interface DocumentReaderProps {
   book: BookRecord;
   uri: string;
   text: string;
-  onOpenWithDevice: () => void;
   onError: (error: string) => void;
 }
 

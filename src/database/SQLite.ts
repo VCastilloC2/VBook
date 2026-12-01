@@ -71,6 +71,11 @@ export async function getDatabase(): Promise<SQLite.SQLiteDatabase> {
       );
       return db;
     })();
+    databasePromise = databasePromise.catch((error: unknown) => {
+      // Let the user retry initialization instead of retaining a rejected promise forever.
+      databasePromise = undefined;
+      throw error;
+    });
   }
   return databasePromise;
 }
@@ -104,19 +109,54 @@ export async function getBooks(): Promise<BookRecord[]> {
   return db.getAllAsync<BookRecord>('SELECT * FROM books WHERE deleted_at IS NULL ORDER BY updated_at DESC');
 }
 
+export async function getBookById(id: string): Promise<BookRecord | null> {
+  const db = await getDatabase();
+  return (await db.getFirstAsync<BookRecord>('SELECT * FROM books WHERE id=? AND deleted_at IS NULL', id)) ?? null;
+}
+
+export async function requestBookBackup(id: string): Promise<BookRecord> {
+  const db = await getDatabase();
+  const book = await getBookById(id);
+  if (!book) throw new Error('No encontramos este libro en tu biblioteca.');
+  if (!book.local_uri) throw new Error('Primero descarga el libro a este dispositivo.');
+  const updated: BookRecord = { ...book, auto_backup: 1, sync_state: 'pending', updated_at: new Date().toISOString() };
+  await db.runAsync("UPDATE books SET auto_backup=1,sync_state='pending',updated_at=? WHERE id=?", updated.updated_at, id);
+  await enqueueChange('book', id, 'upsert', updated);
+  return updated;
+}
+
+export async function saveRestoredBookFile(id: string, uri: string, size: number): Promise<BookRecord> {
+  const db = await getDatabase();
+  await db.runAsync("UPDATE books SET local_uri=?,file_size=?,updated_at=? WHERE id=?", uri, size, new Date().toISOString(), id);
+  const book = await getBookById(id);
+  if (!book) throw new Error('No encontramos el libro después de descargarlo.');
+  return book;
+}
+
 export async function addBook(input: NewBookInput): Promise<BookRecord> {
   const { uri, size } = await importBookFile(input.sourceUri, input.originalName);
   const now = new Date().toISOString();
+  const title = input.title.trim() || input.originalName.replace(/\.[^.]+$/, '');
+  const db = await getDatabase();
+  const duplicate = await db.getFirstAsync<BookRecord>(
+    'SELECT * FROM books WHERE deleted_at IS NULL AND lower(title)=lower(?) AND format=? AND file_size=? LIMIT 1',
+    title,
+    input.format,
+    size,
+  );
+  if (duplicate) {
+    new File(uri).delete();
+    return duplicate;
+  }
   const id = createRecordId();
   const book: BookRecord = {
-    id, owner_id: null, title: input.title.trim() || input.originalName.replace(/\.[^.]+$/, ''),
+    id, owner_id: null, title,
     author: input.author?.trim() ?? '', format: input.format, local_uri: uri, file_size: size,
     checksum: null, cover_uri: null, cover_cloud_url: null, tigris_key: null, progress: 0,
     current_position: null, total_pages: null, current_page: null, is_favorite: 0, status: 'unread',
     auto_backup: input.autoBackup ? 1 : 0, metadata_json: '{}', created_at: now, updated_at: now,
     deleted_at: null, sync_state: 'pending',
   };
-  const db = await getDatabase();
   await db.withExclusiveTransactionAsync(async (txn) => {
     await txn.runAsync(
       `INSERT INTO books(id,title,author,format,local_uri,file_size,progress,is_favorite,status,auto_backup,

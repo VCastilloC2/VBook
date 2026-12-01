@@ -34,6 +34,12 @@ export async function getBrowserBooks(): Promise<BookRecord[]> {
 
 export async function addBrowserBook(file: File, format: BookFormat): Promise<BookRecord> {
   const database = await openLibrary();
+  const current = await runRequest<BrowserBookRow[]>(database, 'readonly', (store) => store.getAll());
+  const matching = current.find((row) => row.book.format === format && row.file.size === file.size && row.file.name.toLocaleLowerCase() === file.name.toLocaleLowerCase());
+  if (matching) {
+    database.close();
+    return matching.book;
+  }
   const now = new Date().toISOString();
   const id = crypto.randomUUID();
   const book: BookRecord = {

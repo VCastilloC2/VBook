@@ -5,11 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { colors } from '@/theme/colors';
 import type { BookFormat, BookRecord } from '@/database/SQLite';
+import { useAppFont } from '@/fonts/FontProvider';
 
 const formatLabels: Record<BookFormat, string> = { epub: 'EPUB', pdf: 'PDF', docx: 'DOCX', txt: 'TXT' };
 
 export default function HomeScreen() {
   const router = useRouter();
+  const { family } = useAppFont();
   const { width } = useWindowDimensions();
   const compact = width < 390;
   const wide = width >= 768;
@@ -30,8 +32,9 @@ export default function HomeScreen() {
         const library = await import('@/database/SQLite');
         setBooks(await library.getBooks());
       }
-    } catch {
-      setError('No pudimos abrir tu biblioteca local. Recarga la app e inténtalo otra vez.');
+    } catch (cause) {
+      console.error('Error al abrir la biblioteca local:', cause);
+      setError(cause instanceof Error && cause.message ? `No se pudo abrir la biblioteca local: ${cause.message}` : 'No se pudo abrir la biblioteca local.');
     } finally {
       setLoading(false);
     }
@@ -62,11 +65,11 @@ export default function HomeScreen() {
         if (!asset.file) throw new Error('El navegador no entregó el archivo seleccionado.');
         const library = await import('@/database/browserLibrary');
         const book = await library.addBrowserBook(asset.file, format);
-        setBooks((current) => [book, ...current]);
+        setBooks((current) => [book, ...current.filter((item) => item.id !== book.id)]);
       } else {
         const library = await import('@/database/SQLite');
         const book = await library.addBook({ title: asset.name.replace(/\.[^.]+$/, ''), sourceUri: asset.uri, originalName: asset.name, format });
-        setBooks((current) => [book, ...current]);
+        setBooks((current) => [book, ...current.filter((item) => item.id !== book.id)]);
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo importar el libro.');
@@ -77,20 +80,17 @@ export default function HomeScreen() {
 
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-      <ScrollView contentContainerStyle={[styles.page, { maxWidth: wide ? 1160 : 720, paddingHorizontal: horizontalPadding, paddingTop: Platform.OS === 'web' ? 90 : compact ? 16 : 24 }]}>
+      <ScrollView contentContainerStyle={[styles.page, { maxWidth: wide ? 1160 : 720, paddingHorizontal: horizontalPadding, paddingTop: compact ? 16 : 24, paddingBottom: 128 }]}>
         <View style={styles.header}>
           <View>
             <View style={styles.wordmarkRow}><View style={styles.brandMark}><BookGlyph /></View><Text style={styles.wordmark}>VBook</Text></View>
             <Text style={styles.eyebrow}>TU ESPACIO DE LECTURA</Text>
           </View>
-          <Pressable onPress={() => router.push('/explore')} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="Abrir biblioteca">
-            <Text style={styles.headerButtonText}>Mi biblioteca <Text style={styles.arrow}>↗</Text></Text>
-          </Pressable>
         </View>
 
         <View style={styles.greeting}>
           <Text style={styles.kicker}>UN MOMENTO PARA LEER</Text>
-          <Text style={[styles.title, { fontSize: compact ? 37 : width < 600 ? 41 : 44, lineHeight: compact ? 43 : width < 600 ? 47 : 50 }]}>Una pausa,{ '\n' }una buena historia.</Text>
+          <Text style={[styles.title, { fontFamily: family, fontSize: compact ? 37 : width < 600 ? 41 : 44, lineHeight: compact ? 43 : width < 600 ? 47 : 50 }]}>Una pausa,{ '\n' }una buena historia.</Text>
           <Text style={styles.subtitle}>Tus libros te esperan aquí, incluso cuando no tienes conexión.</Text>
         </View>
 
@@ -99,15 +99,15 @@ export default function HomeScreen() {
             <View style={styles.heroTopline}><Text style={styles.heroEyebrow}>{featured ? 'CONTINUAR LEYENDO' : 'EMPIEZA A LEER'}</Text><Text style={styles.offlinePill}><Text style={styles.offlineDot}>●</Text> Disponible sin conexión</Text></View>
             {featured ? (
               <>
-                <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]} numberOfLines={2}>{featured.title}</Text>
+                <Text style={[styles.heroTitle, compact && styles.heroTitleCompact, { fontFamily: family }]} numberOfLines={2}>{featured.title}</Text>
                 <Text style={styles.heroAuthor}>{featured.author || 'Autor por añadir'} · {formatLabels[featured.format]}</Text>
                 <View style={styles.progressTrack}><View style={[styles.progressFill, { width: `${Math.max(4, featured.progress * 100)}%` }]} /></View>
                 <View style={styles.progressMeta}><Text style={styles.progressText}>{Math.round(featured.progress * 100)}% leído</Text><Text style={styles.progressText}>{featured.current_page ? `Página ${featured.current_page}` : 'Listo para continuar'}</Text></View>
-                <Pressable onPress={() => router.push('/explore')} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Abrir mi biblioteca</Text><Text style={styles.primaryArrow}>→</Text></Pressable>
+                <Pressable onPress={() => router.push({ pathname: '/reader/[id]' as never, params: { id: featured.id } })} style={styles.primaryButton}><Text style={styles.primaryButtonText}>Continuar leyendo</Text><Text style={styles.primaryArrow}>→</Text></Pressable>
               </>
             ) : (
               <>
-                <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]}>Hazle espacio a tu próxima historia.</Text>
+                <Text style={[styles.heroTitle, compact && styles.heroTitleCompact, { fontFamily: family }]}>Hazle espacio a tu próxima historia.</Text>
                 <Text style={styles.heroAuthor}>Importa un libro y guárdalo en este dispositivo para leerlo sin internet.</Text>
                 <Pressable onPress={importBook} disabled={importing} style={[styles.primaryButton, importing && styles.disabledButton]}>
                   {importing ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryButtonText}>＋  Importar mi primer libro</Text>}
@@ -118,20 +118,20 @@ export default function HomeScreen() {
           </View>
 
           <View style={styles.sideColumn}>
-            <View style={styles.statCard}><Text style={styles.statLabel}>EN TU BIBLIOTECA</Text><Text style={styles.statValue}>{books.length.toString().padStart(2, '0')}</Text><Text style={styles.statCaption}>{books.length === 1 ? 'libro guardado' : 'libros guardados'} en este dispositivo</Text><View style={styles.statRule} /><Text style={styles.statFoot}>Tus archivos permanecen contigo.</Text></View>
-            <View style={styles.quoteCard}><Text style={styles.quoteMark}>“</Text><Text style={styles.quoteText}>Leer es viajar sin moverse del lugar.</Text><Text style={styles.quoteAttribution}>— VBook</Text></View>
+            <View style={styles.statCard}><Text style={styles.statLabel}>EN TU BIBLIOTECA</Text><Text style={[styles.statValue, { fontFamily: family }]}>{books.length.toString().padStart(2, '0')}</Text><Text style={styles.statCaption}>{books.length === 1 ? 'libro guardado' : 'libros guardados'} en este dispositivo</Text><View style={styles.statRule} /><Text style={styles.statFoot}>Tus archivos permanecen contigo.</Text></View>
+            <View style={styles.quoteCard}><Text style={styles.quoteMark}>“</Text><Text style={[styles.quoteText, { fontFamily: family }]}>Leer es viajar sin moverse del lugar.</Text><Text style={styles.quoteAttribution}>— VBook</Text></View>
           </View>
         </View>
 
-        <View style={styles.sectionHeader}><View><Text style={styles.sectionEyebrow}>TU COLECCIÓN</Text><Text style={styles.sectionTitle}>Leídos recientemente</Text></View><Pressable onPress={() => router.push('/explore')}><Text style={styles.textLink}>Ver biblioteca →</Text></Pressable></View>
+        <View style={styles.sectionHeader}><View style={{ flex: 1, minWidth: 0 }}><Text style={styles.sectionEyebrow}>TU COLECCIÓN</Text><Text style={[styles.sectionTitle, { fontFamily: family }]} numberOfLines={2}>Leídos recientemente</Text></View><Pressable onPress={() => router.push('/explore')} style={styles.textLinkButton}><Text style={styles.textLink}>Ver biblioteca →</Text></Pressable></View>
         {loading ? <ActivityIndicator color={colors.blue} style={styles.loader} /> : recentBooks.length ? (
-          <View style={styles.bookGrid}>{recentBooks.map((book) => <BookTile key={book.id} book={book} onPress={() => router.push('/explore')} />)}</View>
+          <View style={styles.bookGrid}>{recentBooks.map((book) => <BookTile key={book.id} book={book} onPress={() => router.push({ pathname: '/reader/[id]' as never, params: { id: book.id } })} />)}</View>
         ) : (
           <Pressable style={styles.emptyCard} onPress={importBook}>
             <View style={styles.emptyIcon}><BookGlyph /></View><View style={styles.emptyCopy}><Text style={styles.emptyTitle}>Tu próxima lectura empieza aquí</Text><Text style={styles.emptySubtitle}>Añade EPUB, PDF, DOCX o TXT. Se guardará localmente.</Text></View><Text style={styles.emptyArrow}>＋</Text>
           </Pressable>
         )}
-        {!!error && <Text style={styles.errorText}>{error}</Text>}
+        {!!error && <Pressable onPress={() => { setLoading(true); setError(''); void loadBooks(); }} accessibilityRole="button" style={styles.errorPanel}><Text style={styles.errorText}>{error}</Text><Text style={styles.retryText}>Reintentar</Text></Pressable>}
 
         <View style={styles.footer}><Text style={styles.footerBrand}>VBOOK</Text><Text style={styles.footerText}>Hecho para leer a tu ritmo.</Text></View>
       </ScrollView>
@@ -158,14 +158,12 @@ function BookGlyph() {
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.paper },
-  page: { width: '100%', alignSelf: 'center', paddingHorizontal: 28, paddingTop: Platform.OS === 'web' ? 90 : 24, paddingBottom: 64 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 48 },
+  page: { width: '100%', alignSelf: 'center', paddingHorizontal: 28, paddingTop: 24, paddingBottom: 128 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', marginBottom: 48 },
   wordmarkRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   brandMark: { width: 36, height: 36, borderRadius: 12, backgroundColor: colors.navy, alignItems: 'center', justifyContent: 'center' },
   wordmark: { color: colors.navy, fontSize: 22, fontWeight: '700', letterSpacing: -0.6 },
   eyebrow: { color: colors.textSecondary, fontSize: 9, fontWeight: '700', letterSpacing: 1.5, marginTop: 5, marginLeft: 46 },
-  headerButton: { borderWidth: 1, borderColor: colors.border, backgroundColor: colors.white, borderRadius: 30, paddingHorizontal: 16, paddingVertical: 11, minHeight: 44, justifyContent: 'center' },
-  headerButtonText: { color: colors.navy, fontSize: 13, fontWeight: '600' }, arrow: { color: colors.blue, fontSize: 17 },
   greeting: { marginBottom: 34 },
   kicker: { color: colors.venice, fontSize: 10, fontWeight: '700', letterSpacing: 1.5, marginBottom: 14 },
   title: { color: colors.navy, fontFamily: 'Fraunces', fontSize: 44, lineHeight: 50, letterSpacing: -1.2 },
@@ -198,14 +196,14 @@ const styles = StyleSheet.create({
   quoteMark: { color: colors.venice, fontFamily: 'Fraunces', fontSize: 32, lineHeight: 30 }, quoteText: { color: colors.navy, fontFamily: 'Fraunces', fontSize: 17, lineHeight: 22 }, quoteAttribution: { color: colors.textSecondary, fontSize: 10, marginTop: 8 },
   sectionHeader: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: 44, marginBottom: 17 },
   sectionEyebrow: { color: colors.venice, fontSize: 9, letterSpacing: 1.4, fontWeight: '700' }, sectionTitle: { color: colors.navy, fontFamily: 'Fraunces', fontSize: 25, marginTop: 5 },
-  textLink: { color: colors.blue, fontSize: 12, fontWeight: '600', minHeight: 44, textAlignVertical: 'center' },
+  textLinkButton: { minHeight: 48, justifyContent: 'center', flexShrink: 0 }, textLink: { color: colors.blue, fontSize: 12, fontWeight: '600' },
   bookGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 16 },
   bookTile: { width: 148, marginBottom: 4 }, bookCover: { height: 176, borderRadius: 10, padding: 14, flexDirection: 'row', overflow: 'hidden', shadowColor: '#0B1F3A', shadowOpacity: 0.12, shadowRadius: 12, elevation: 3 },
   bookSpine: { width: 4, marginLeft: -14, marginTop: -14, marginBottom: -14, marginRight: 12, opacity: 0.85 }, coverLines: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 8 }, coverLine: { height: 2, opacity: 0.5 }, coverFormat: { fontSize: 9, fontWeight: '700', letterSpacing: 1.3, marginTop: 17 },
   bookTitle: { color: colors.navy, fontSize: 12, fontWeight: '700', marginTop: 11 }, bookAuthor: { color: colors.textSecondary, fontSize: 10, marginTop: 4 },
   emptyCard: { flexDirection: 'row', alignItems: 'center', gap: 14, borderWidth: 1, borderStyle: 'dashed', borderColor: '#C7D2D8', borderRadius: 20, padding: 18, backgroundColor: '#FFFFFF90' },
   emptyIcon: { width: 42, height: 42, borderRadius: 14, backgroundColor: '#E5EFF3', alignItems: 'center', justifyContent: 'center' }, emptyCopy: { flex: 1 }, emptyTitle: { color: colors.navy, fontSize: 13, fontWeight: '700' }, emptySubtitle: { color: colors.textSecondary, fontSize: 11, lineHeight: 16, marginTop: 4 }, emptyArrow: { color: colors.blue, fontSize: 23, paddingHorizontal: 5 },
-  loader: { padding: 30 }, errorText: { color: '#A33B31', fontSize: 12, marginTop: 12 },
+  loader: { padding: 30 }, errorPanel: { marginTop: 12, padding: 12, borderRadius: 12, backgroundColor: '#FBEFED' }, errorText: { color: '#A33B31', fontSize: 12 }, retryText: { color: colors.blue, fontSize: 13, fontWeight: '700', marginTop: 8, minHeight: 32, textAlignVertical: 'center' },
   footer: { flexDirection: 'row', justifyContent: 'space-between', borderTopWidth: 1, borderTopColor: colors.border, paddingTop: 17, marginTop: 46 }, footerBrand: { color: colors.venice, fontSize: 9, fontWeight: '800', letterSpacing: 2 }, footerText: { color: colors.textSecondary, fontSize: 10 },
   glyph: { width: 19, height: 15, flexDirection: 'row', gap: 1 }, glyphPage: { flex: 1, backgroundColor: colors.white, borderTopLeftRadius: 5, borderTopRightRadius: 2, borderBottomLeftRadius: 2 }, glyphLeft: { transform: [{ skewY: '-8deg' }] }, glyphRight: { transform: [{ skewY: '8deg' }] },
 });

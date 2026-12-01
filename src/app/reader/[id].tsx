@@ -7,12 +7,8 @@ import DocumentReader from '../../components/DocumentReader';
 import { downloadFromTigris } from '@/cloud/tigrisStorage';
 import { requireCloudSession } from '@/cloud/supabase';
 import type { BookRecord } from '@/database/SQLite';
+import { readDocumentText } from '@/reader/documentText';
 import { colors } from '@/theme/colors';
-
-const mimeTypes = {
-  pdf: 'application/pdf', txt: 'text/plain', epub: 'application/epub+zip',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-} as const;
 
 export default function ReaderScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,7 +18,6 @@ export default function ReaderScreen() {
   const [text, setText] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [openingExternal, setOpeningExternal] = useState(false);
   const [readerKey, setReaderKey] = useState(0);
 
   const loadBook = useCallback(async () => {
@@ -38,7 +33,7 @@ export default function ReaderScreen() {
         const objectUrl = URL.createObjectURL(file);
         setBook(localBook);
         setUri(objectUrl);
-        if (localBook.format === 'txt') setText(await file.text());
+        if (localBook.format !== 'pdf') setText(await readDocumentText(objectUrl, localBook.format));
       } else {
         const library = await import('@/database/SQLite');
         let localBook = await library.getBookById(id);
@@ -53,7 +48,7 @@ export default function ReaderScreen() {
         }
         setBook(localBook);
         setUri(localUri);
-        if (localBook.format === 'txt') setText(await new File(localUri).text());
+        if (localBook.format !== 'pdf') setText(await readDocumentText(localUri, localBook.format));
       }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'No se pudo abrir este documento.');
@@ -70,24 +65,6 @@ export default function ReaderScreen() {
     if (Platform.OS === 'web' && uri.startsWith('blob:')) URL.revokeObjectURL(uri);
   }, [uri]);
 
-  const openWithDevice = async () => {
-    if (!book || !uri) return;
-    setOpeningExternal(true);
-    setError('');
-    try {
-      const file = new File(uri);
-      const mimeType = mimeTypes[book.format];
-      if (!(await File.canPreview(file, { mimeType }))) {
-        throw new Error(`No hay un visor instalado que pueda abrir archivos ${book.format.toUpperCase()}. Instala uno compatible e inténtalo otra vez.`);
-      }
-      await File.preview(file, { title: book.title, mimeType });
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudo abrir el documento con otra app.');
-    } finally {
-      setOpeningExternal(false);
-    }
-  };
-
   return (
     <SafeAreaView style={styles.safe}>
       <Stack.Screen options={{ title: book?.title ?? 'Lector', headerShown: false }} />
@@ -97,9 +74,8 @@ export default function ReaderScreen() {
       </View>
       {loading ? <View style={styles.center}><ActivityIndicator color={colors.blue} size="large" /><Text style={styles.loadingText}>Preparando tu lectura…</Text></View>
         : error && !uri ? <View style={styles.center}><Text style={styles.errorTitle}>No se pudo abrir el documento</Text><Text style={styles.error}>{error}</Text><Pressable onPress={() => void loadBook()} style={styles.action}><Text style={styles.actionText}>Reintentar</Text></Pressable></View>
-          : book && uri ? <DocumentReader key={`${book.id}:${readerKey}`} book={book} uri={uri} text={text} onOpenWithDevice={() => void openWithDevice()} onError={setError} /> : null}
+          : book && uri ? <DocumentReader key={`${book.id}:${readerKey}`} book={book} uri={uri} text={text} onError={setError} /> : null}
       {!!error && uri && <Text accessibilityRole="alert" style={styles.inlineError}>{error}</Text>}
-      {openingExternal && <View style={styles.overlay}><ActivityIndicator color={colors.white} /><Text style={styles.overlayText}>Abriendo documento…</Text></View>}
       {!!book && book.format === 'pdf' && <Pressable onPress={() => setReaderKey((value) => value + 1)} style={styles.reload} accessibilityRole="button"><Text style={styles.reloadText}>↻</Text></Pressable>}
     </SafeAreaView>
   );
@@ -115,6 +91,5 @@ const styles = StyleSheet.create({
   errorTitle: { color: colors.navy, fontFamily: 'Fraunces', fontSize: 24, textAlign: 'center' }, error: { color: '#A33B31', fontSize: 14, lineHeight: 22, textAlign: 'center', marginTop: 10 },
   action: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 20, borderRadius: 15, backgroundColor: colors.blue, marginTop: 20 }, actionText: { color: colors.white, fontWeight: '700' },
   inlineError: { paddingHorizontal: 16, paddingVertical: 10, color: '#A33B31', backgroundColor: '#FBEFED' },
-  overlay: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: '#0B1F3ACC' }, overlayText: { color: colors.white, fontWeight: '600' },
   reload: { position: 'absolute', right: 18, bottom: 20, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.border, elevation: 3 }, reloadText: { color: colors.navy, fontSize: 25 },
 });
